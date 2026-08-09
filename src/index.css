@@ -31,6 +31,18 @@
   --alerta: #b0700d;
   --alerta-soft: #fdf4e3;
 
+
+  /* Identidad de las pantallas de registro (diseño del onboarding) */
+  --marca-bg: #f7e7a8;
+  --marca-bg-2: #fbedbb;
+  --marca-tarjeta: var(--marca-bg); /* en celular, igual al fondo */
+  --marca-tinta: #1a1a17;
+  --marca-boton: #f4c430;
+  --marca-boton-hover: #eab308;
+  --marca-boton-borde: #1a1a17;
+  --marca-input-bg: #ffffff;
+  --marca-input-borde: #1a1a17;
+
   /* Tipografia */
   --fuente: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
   --fuente-mono: 'IBM Plex Mono', 'SF Mono', Menlo, monospace;
@@ -77,4 +89,10 @@ input, select { font-family: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+/* En pantallas anchas, la tarjeta de registro se aclara apenas
+   para separarse del fondo amarillo. En celular queda igual al fondo. */
+@media (min-width: 700px) {
+  :root { --marca-tarjeta: #fdf3c8; }
 }

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from './lib/supabase'
-import Auth from './components/Auth'
+import Autenticacion from './components/auth/Autenticacion'
+import CierrePorInactividad from './components/CierrePorInactividad'
+import { subirAvatar } from './lib/avatar'
 import Layout from './components/Layout'
 import Inicio from './pages/Inicio'
 import Cuentas from './components/Cuentas'
@@ -66,12 +68,54 @@ export default function App() {
     setCargandoCategorias(false)
   }, [])
 
+  // Si el registro quedo con confirmacion pendiente, el perfil no se
+  // pudo crear en ese momento (no habia sesion). Al ingresar por primera
+  // vez, lo creamos ahora usando el nombre guardado.
+  const asegurarPerfil = useCallback(async (usuario) => {
+    // Ya existe? No hacemos nada.
+    const { data: existente } = await supabase
+      .from('perfil')
+      .select('id')
+      .eq('id', usuario.id)
+      .maybeSingle()
+
+    if (existente) {
+      await subirAvatarPendiente(usuario.id)
+      return
+    }
+
+    // El nombre viajo en los datos del registro. Si por lo que sea no esta,
+    // usamos la parte del correo como nombre por defecto (red de seguridad):
+    // el usuario siempre queda con perfil y lo puede cambiar despues.
+    const nombre =
+      usuario.user_metadata?.nombre_usuario ||
+      (usuario.email ? usuario.email.split('@')[0] : 'Usuario')
+
+    await supabase.from('perfil').insert({ id: usuario.id, nombre_usuario: nombre })
+    await subirAvatarPendiente(usuario.id)
+  }, [])
+
+  // Sube el avatar que quedo pendiente del registro (cuando habia
+  // confirmacion de correo y todavia no habia sesion).
+  async function subirAvatarPendiente(usuarioId) {
+    const dataURL = localStorage.getItem('avatar_pendiente')
+    if (!dataURL) return
+    try {
+      const ruta = await subirAvatar(usuarioId, dataURL)
+      await supabase.from('perfil').update({ avatar_url: ruta }).eq('id', usuarioId)
+    } catch (e) {
+      console.warn('No se pudo subir el avatar pendiente:', e.message)
+    }
+    localStorage.removeItem('avatar_pendiente')
+  }
+
   useEffect(() => {
     if (sesion) {
+      asegurarPerfil(sesion.user)
       cargarCuentas()
       cargarCategorias()
     }
-  }, [sesion, version, cargarCuentas, cargarCategorias])
+  }, [sesion, version, cargarCuentas, cargarCategorias, asegurarPerfil])
 
   const refrescar = () => setVersion((v) => v + 1)
 
@@ -79,7 +123,7 @@ export default function App() {
     return <p style={{ padding: '2rem', color: 'var(--text-muted)' }}>Cargando...</p>
   }
 
-  if (!sesion) return <Auth />
+  if (!sesion) return <Autenticacion />
 
   const props = { cuentas, categorias, version, onCambio: refrescar }
 
@@ -90,6 +134,7 @@ export default function App() {
       email={sesion.user.email}
       onSalir={() => supabase.auth.signOut()}
     >
+      <CierrePorInactividad />
       {pagina === 'inicio' && <Inicio cuentas={cuentas} version={version} irA={setPagina} />}
 
       {pagina === 'movimientos' && (
