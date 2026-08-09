@@ -14,13 +14,13 @@ export default function RegistroPaso3({ email, irALogin }) {
 
         <h1 style={a.titulo}>Listo, solo falta que verifiques tu correo</h1>
         <p style={a.subtitulo}>
-          Hacé clic en el enlace que te enviamos a{' '}
+          Hace clic en el enlace que te enviamos a{' '}
           <strong>{email}</strong> para activar tu cuenta.
         </p>
 
         <IlustracionCorreo />
 
-        <button style={a.boton} onClick={irALogin}>Entiendo</button>
+        <button style={{ ...a.boton, width: '100%' }} onClick={irALogin}>Entiendo</button>
 
         <p style={a.pie}>Revisa tambien la carpeta de spam si no lo ves.</p>
       </div>
