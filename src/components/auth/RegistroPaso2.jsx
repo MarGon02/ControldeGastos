@@ -43,9 +43,9 @@ export default function RegistroPaso2({ datos, setDatos, registrar, volver, carg
           <span style={{ width: 28 }} />
         </div>
 
-        <h1 style={a.titulo}>Personaliza tu experiencia</h1>
+        <h1 style={a.titulo}>Personalizá tu experiencia</h1>
         <p style={a.subtitulo}>
-          Elegi una foto para tu perfil y decinos como te gustaria que te llamemos.
+          Elegí una foto para tu perfil y decinos como te gustaría que te llamemos.
         </p>
 
         <div style={a.avatarZona}>
@@ -62,7 +62,7 @@ export default function RegistroPaso2({ datos, setDatos, registrar, volver, carg
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             ) : (
-              '📷'
+              <IconoCamara />
             )}
           </button>
           <input
@@ -99,5 +99,15 @@ export default function RegistroPaso2({ datos, setDatos, registrar, volver, carg
         </form>
       </div>
     </div>
+  )
+}
+
+function IconoCamara() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none"
+      stroke="var(--marca-tinta)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+      <circle cx="12" cy="13" r="3.2" />
+    </svg>
   )
 }
