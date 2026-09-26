@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { formatoGs } from '../lib/formato'
+import { formatoGs, fechaCorta } from '../lib/formato'
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -39,11 +39,12 @@ export default function Resumen({ version }) {
     // proposito: mover plata entre cuentas propias no es ganar ni gastar.
     const { data, error } = await supabase
       .from('movimiento')
-      .select('tipo, monto, categoria(nombre)')
+      .select('id, tipo, monto, fecha, descripcion, cuenta(nombre), categoria(nombre)')
       .eq('estado', 'pagado')
       .in('tipo', ['gasto', 'ingreso'])
       .gte('fecha', desde)
       .lte('fecha', hasta)
+      .order('fecha', { ascending: false })
 
     if (error) setError(error.message)
     else setMovs(data || [])
@@ -77,15 +78,9 @@ export default function Resumen({ version }) {
 
   const balance = totalIngresos - totalGastos
 
-  // Agrupamos los gastos por categoria
-  const porCategoria = {}
-  for (const m of movs) {
-    if (m.tipo !== 'gasto') continue
-    const nombre = m.categoria?.nombre || 'Sin categoria'
-    porCategoria[nombre] = (porCategoria[nombre] || 0) + Number(m.monto)
-  }
-
-  const categoriasOrdenadas = Object.entries(porCategoria).sort((a, b) => b[1] - a[1])
+  // Agrupamos gastos e ingresos por categoria (con sus movimientos, para el detalle)
+  const gastosPorCategoria = agruparPorCategoria(movs, 'gasto')
+  const ingresosPorCategoria = agruparPorCategoria(movs, 'ingreso')
 
   const esMesActual = anio === hoy.getFullYear() && mes === hoy.getMonth()
 
@@ -132,35 +127,163 @@ export default function Resumen({ version }) {
             </div>
           </div>
 
-          <h3 style={estilos.subtitulo}>Gastos por categoria</h3>
+          {/* key: al cambiar de mes se cierran los detalles abiertos */}
+          <CategoriasConDetalle
+            key={`g-${anio}-${mes}`}
+            titulo="Gastos por categoria"
+            grupos={gastosPorCategoria}
+            total={totalGastos}
+            colorBarra="var(--primary)"
+            colorMonto="var(--gasto)"
+            vacio="No hay gastos registrados en este mes."
+          />
 
-          {categoriasOrdenadas.length === 0 ? (
-            <p style={estilos.gris}>No hay gastos registrados en este mes.</p>
-          ) : (
-            <ul style={estilos.lista}>
-              {categoriasOrdenadas.map(([nombre, monto]) => {
-                const porcentaje = totalGastos > 0 ? (monto / totalGastos) * 100 : 0
-                return (
-                  <li key={nombre} style={estilos.itemCategoria}>
-                    <div style={estilos.filaCategoria}>
-                      <span style={estilos.nombreCategoria}>{nombre}</span>
-                      <span className="monto" style={estilos.montoCategoria}>
-                        {formatoGs(monto)}{' '}
-                        <span style={estilos.porcentaje}>{porcentaje.toFixed(0)}%</span>
-                      </span>
-                    </div>
-                    <div style={estilos.barraFondo}>
-                      <div style={{ ...estilos.barra, width: `${porcentaje}%` }} />
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          <CategoriasConDetalle
+            key={`i-${anio}-${mes}`}
+            titulo="Ingresos por categoria"
+            grupos={ingresosPorCategoria}
+            total={totalIngresos}
+            colorBarra="var(--ingreso)"
+            colorMonto="var(--ingreso)"
+            vacio="No hay ingresos registrados en este mes."
+          />
         </>
       )}
     </section>
   )
+}
+
+// Agrupa los movimientos de un tipo por categoria, de mayor a menor monto
+function agruparPorCategoria(movs, tipo) {
+  const grupos = {}
+  for (const m of movs) {
+    if (m.tipo !== tipo) continue
+    const nombre = m.categoria?.nombre || 'Sin categoria'
+    if (!grupos[nombre]) grupos[nombre] = { nombre, monto: 0, movs: [] }
+    grupos[nombre].monto += Number(m.monto)
+    grupos[nombre].movs.push(m)
+  }
+  return Object.values(grupos).sort((a, b) => b.monto - a.monto)
+}
+
+// Lista de categorias con barra; al tocar una se despliegan sus movimientos
+function CategoriasConDetalle({ titulo, grupos, total, colorBarra, colorMonto, vacio }) {
+  const [abierta, setAbierta] = useState(null)
+
+  return (
+    <>
+      <h3 style={estilos.subtitulo}>{titulo}</h3>
+
+      {grupos.length === 0 ? (
+        <p style={estilos.gris}>{vacio}</p>
+      ) : (
+        <ul style={estilos.lista}>
+          {grupos.map((g) => {
+            const porcentaje = total > 0 ? (g.monto / total) * 100 : 0
+            const estaAbierta = abierta === g.nombre
+            return (
+              <li key={g.nombre} style={estilos.itemCategoria}>
+                <button
+                  type="button"
+                  style={estilosDetalle.boton}
+                  onClick={() => setAbierta(estaAbierta ? null : g.nombre)}
+                  aria-expanded={estaAbierta}
+                  title={estaAbierta ? 'Ocultar detalle' : 'Ver detalle'}
+                >
+                  <div style={estilos.filaCategoria}>
+                    <span style={estilos.nombreCategoria}>
+                      <span
+                        style={{
+                          ...estilosDetalle.flecha,
+                          transform: estaAbierta ? 'rotate(90deg)' : 'none',
+                        }}
+                      >
+                        ›
+                      </span>
+                      {g.nombre}{' '}
+                      <span style={estilos.porcentaje}>({g.movs.length})</span>
+                    </span>
+                    <span className="monto" style={estilos.montoCategoria}>
+                      {formatoGs(g.monto)}{' '}
+                      <span style={estilos.porcentaje}>{porcentaje.toFixed(0)}%</span>
+                    </span>
+                  </div>
+                  <div style={estilos.barraFondo}>
+                    <div style={{ ...estilos.barra, width: `${porcentaje}%`, background: colorBarra }} />
+                  </div>
+                </button>
+
+                {estaAbierta && (
+                  <ul style={estilosDetalle.detalle}>
+                    {g.movs.map((m) => (
+                      <li key={m.id} style={estilosDetalle.mov}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={estilosDetalle.movDesc}>{m.descripcion || g.nombre}</div>
+                          <div style={estilosDetalle.movInfo}>
+                            {fechaCorta(m.fecha)}
+                            {m.cuenta?.nombre ? ` · ${m.cuenta.nombre}` : ''}
+                          </div>
+                        </div>
+                        <span className="monto" style={{ ...estilosDetalle.movMonto, color: colorMonto }}>
+                          {formatoGs(m.monto)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+}
+
+const estilosDetalle = {
+  boton: {
+    display: 'block',
+    width: '100%',
+    padding: 0,
+    border: 'none',
+    background: 'transparent',
+    color: 'inherit',
+    font: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+  },
+  flecha: {
+    display: 'inline-block',
+    width: 14,
+    marginRight: 4,
+    color: 'var(--text-muted)',
+    transition: 'transform 0.15s ease',
+  },
+  detalle: {
+    listStyle: 'none',
+    margin: '10px 0 4px',
+    padding: 0,
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radio-sm)',
+    overflow: 'hidden',
+  },
+  mov: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    padding: '9px 12px',
+    background: 'var(--surface)',
+    borderBottom: '1px solid var(--border)',
+  },
+  movDesc: {
+    fontSize: '0.88rem',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  movInfo: { fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 1 },
+  movMonto: { fontSize: '0.88rem', fontWeight: 500, whiteSpace: 'nowrap' },
 }
 
 const estilos = {
