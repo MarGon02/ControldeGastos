@@ -11,6 +11,7 @@ import Movimientos from './components/Movimientos'
 import GastosFijos from './components/GastosFijos'
 import Resumen from './components/Resumen'
 import ExtractoCuenta from './components/ExtractoCuenta'
+import FijosDelMes from './components/FijosDelMes'
 import { ui } from './lib/ui'
 
 export default function App() {
@@ -177,6 +178,13 @@ export default function App() {
         <>
           <h1 style={{ ...ui.tituloPagina, marginBottom: 20 }}>Extracto por cuenta</h1>
           <ExtractoCuenta cuentas={cuentas} version={version} />
+        </>
+      )}
+
+      {pagina === 'fijos-mes' && (
+        <>
+          <h1 style={{ ...ui.tituloPagina, marginBottom: 20 }}>Gastos fijos del mes</h1>
+          <FijosDelMes version={version} />
         </>
       )}
     </Layout>
