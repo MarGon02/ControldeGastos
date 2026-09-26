@@ -14,7 +14,7 @@ export default function RegistroPaso3({ email, irALogin }) {
 
         <h1 style={a.titulo}>Listo, solo falta que verifiques tu correo</h1>
         <p style={a.subtitulo}>
-          Hace clic en el enlace que te enviamos a{' '}
+          Hacé clic en el enlace que te enviamos a{' '}
           <strong>{email}</strong> para activar tu cuenta.
         </p>
 

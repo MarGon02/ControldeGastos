@@ -12,6 +12,7 @@ const MENU = [
   ]},
   { grupo: 'Analisis', items: [
     { id: 'reportes', etiqueta: 'Reportes' },
+    { id: 'extracto', etiqueta: 'Extracto por cuenta' },
   ]},
 ]
 

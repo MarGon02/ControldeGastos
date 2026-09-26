@@ -10,6 +10,7 @@ import Categorias from './components/Categorias'
 import Movimientos from './components/Movimientos'
 import GastosFijos from './components/GastosFijos'
 import Resumen from './components/Resumen'
+import ExtractoCuenta from './components/ExtractoCuenta'
 import { ui } from './lib/ui'
 
 export default function App() {
@@ -169,6 +170,13 @@ export default function App() {
         <>
           <h1 style={{ ...ui.tituloPagina, marginBottom: 20 }}>Reportes</h1>
           <Resumen version={version} />
+        </>
+      )}
+
+      {pagina === 'extracto' && (
+        <>
+          <h1 style={{ ...ui.tituloPagina, marginBottom: 20 }}>Extracto por cuenta</h1>
+          <ExtractoCuenta cuentas={cuentas} version={version} />
         </>
       )}
     </Layout>
