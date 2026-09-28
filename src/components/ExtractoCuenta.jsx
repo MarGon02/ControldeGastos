@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatoGs, fechaCorta } from '../lib/formato'
 import { ui } from '../lib/ui'
+import ExtractosTarjeta from './ExtractosTarjeta'
 
 // Extracto por cuenta: cada movimiento muestra el saldo que quedo despues de el.
 // El saldo se calcula igual que en Cuentas: saldo_inicial + movimientos pagados.
@@ -152,11 +153,15 @@ export default function ExtractoCuenta({ cuentas, version }) {
 
       {/* ---------- SALDO ACTUAL ---------- */}
       <div style={{ ...ui.tarjeta, ...estilos.resumen }}>
-        <span style={ui.muted}>Saldo actual</span>
+        <span style={ui.muted}>{cuenta?.tipo === 'tarjeta' ? 'Deuda actual' : 'Saldo actual'}</span>
         <span className="monto" style={{ ...estilos.saldoGrande, color: saldoActual < 0 ? 'var(--gasto)' : 'var(--text)' }}>
           {formatoGs(saldoActual)}
         </span>
       </div>
+
+      {cuenta?.tipo === 'tarjeta' && !cargando && (
+        <ExtractosTarjeta cuenta={cuenta} movs={movs} />
+      )}
 
       {error && <p style={ui.error}>{error}</p>}
 

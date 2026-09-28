@@ -2,7 +2,15 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatoGs } from '../lib/formato'
 
-const TIPOS = ['efectivo', 'banco', 'tarjeta', 'ahorro', 'billetera']
+const TIPOS = [
+  { valor: 'efectivo', etiqueta: 'Efectivo' },
+  { valor: 'banco', etiqueta: 'Banco' },
+  { valor: 'tarjeta', etiqueta: 'Tarjeta de crédito' },
+  { valor: 'ahorro', etiqueta: 'Ahorro' },
+  { valor: 'billetera', etiqueta: 'Billetera' },
+]
+
+const etiquetaTipo = (t) => TIPOS.find((x) => x.valor === t)?.etiqueta || t
 
 export default function Cuentas({ cuentas, cargando, version, onCambio }) {
   const [error, setError] = useState(null)
@@ -14,6 +22,9 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
   const [nombre, setNombre] = useState('')
   const [tipo, setTipo] = useState('efectivo')
   const [saldoInicial, setSaldoInicial] = useState('')
+  const [limite, setLimite] = useState('')
+  const [diaCierre, setDiaCierre] = useState('')
+  const [diaVencimiento, setDiaVencimiento] = useState('')
   const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
@@ -34,6 +45,9 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
     setNombre('')
     setTipo('efectivo')
     setSaldoInicial('')
+    setLimite('')
+    setDiaCierre('')
+    setDiaVencimiento('')
     setMostrarForm(true)
   }
 
@@ -41,7 +55,11 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
     setEditandoId(c.id)
     setNombre(c.nombre)
     setTipo(c.tipo)
-    setSaldoInicial(String(c.saldo_inicial))
+    // En tarjetas la deuda se guarda negativa, pero en el form se muestra positiva
+    setSaldoInicial(String(c.tipo === 'tarjeta' ? Math.abs(c.saldo_inicial) : c.saldo_inicial))
+    setLimite(c.limite_credito ? String(c.limite_credito) : '')
+    setDiaCierre(c.dia_cierre ? String(c.dia_cierre) : '')
+    setDiaVencimiento(c.dia_vencimiento ? String(c.dia_vencimiento) : '')
     setMostrarForm(true)
   }
 
@@ -55,10 +73,18 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
     setGuardando(true)
     setError(null)
 
+    const esTarjeta = tipo === 'tarjeta'
+    const monto = Math.abs(Number(saldoInicial) || 0)
+
     const datos = {
       nombre,
       tipo,
-      saldo_inicial: Number(saldoInicial) || 0,
+      // Tarjeta: lo cargado es deuda, se guarda en negativo
+      saldo_inicial: esTarjeta ? -monto : monto,
+      // Otros tipos: null obligatorio (check cuenta_campos_credito_check)
+      limite_credito: esTarjeta ? Number(limite) || null : null,
+      dia_cierre: esTarjeta ? Number(diaCierre) || null : null,
+      dia_vencimiento: esTarjeta ? Number(diaVencimiento) || null : null,
     }
 
     const { error } = editandoId
@@ -119,11 +145,11 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
           />
           <select style={estilos.input} value={tipo} onChange={(e) => setTipo(e.target.value)}>
             {TIPOS.map((t) => (
-              <option key={t} value={t}>{t}</option>
+              <option key={t.valor} value={t.valor}>{t.etiqueta}</option>
             ))}
           </select>
           <label style={estilos.label}>
-            Saldo inicial (Gs)
+            {tipo === 'tarjeta' ? 'Deuda actual (Gs)' : 'Saldo inicial (Gs)'}
             <input
               style={estilos.input}
               type="number"
@@ -134,6 +160,51 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
               step="1"
             />
           </label>
+
+          {tipo === 'tarjeta' && (
+            <>
+              <label style={estilos.label}>
+                Límite de crédito (Gs)
+                <input
+                  style={estilos.input}
+                  type="number"
+                  placeholder="Opcional"
+                  value={limite}
+                  onChange={(e) => setLimite(e.target.value)}
+                  min="1"
+                  step="1"
+                />
+              </label>
+              <div style={estilos.fila}>
+                <label style={{ ...estilos.label, flex: 1 }}>
+                  Día de cierre
+                  <input
+                    style={estilos.input}
+                    type="number"
+                    placeholder="1-31"
+                    value={diaCierre}
+                    onChange={(e) => setDiaCierre(e.target.value)}
+                    min="1"
+                    max="31"
+                    step="1"
+                  />
+                </label>
+                <label style={{ ...estilos.label, flex: 1 }}>
+                  Día de vencimiento
+                  <input
+                    style={estilos.input}
+                    type="number"
+                    placeholder="1-31"
+                    value={diaVencimiento}
+                    onChange={(e) => setDiaVencimiento(e.target.value)}
+                    min="1"
+                    max="31"
+                    step="1"
+                  />
+                </label>
+              </div>
+            </>
+          )}
 
           <div style={estilos.fila}>
             <button style={estilos.botonSecundarioAncho} type="button" onClick={cerrar}>
@@ -158,7 +229,14 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
             <li key={c.id} style={estilos.item}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={estilos.itemNombre}>{c.nombre}</div>
-                <div style={estilos.itemTipo}>{c.tipo}</div>
+                <div style={estilos.itemTipo}>{etiquetaTipo(c.tipo)}</div>
+                {c.tipo === 'tarjeta' && (c.limite_credito || c.dia_vencimiento) && (
+                  <div style={estilos.itemDetalle}>
+                    {c.limite_credito && <>Disponible: {formatoGs(c.limite_credito + Math.min(c.saldo, 0))}</>}
+                    {c.limite_credito && c.dia_vencimiento && ' · '}
+                    {c.dia_vencimiento && <>Vence el {c.dia_vencimiento}</>}
+                  </div>
+                )}
               </div>
               <div style={estilos.derecha}>
                 <span className="monto" style={estilos.itemMonto}>{formatoGs(c.saldo)}</span>
@@ -189,7 +267,7 @@ export default function Cuentas({ cuentas, cargando, version, onCambio }) {
                 <li key={c.id} style={{ ...estilos.item, opacity: 0.65 }}>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={estilos.itemNombre}>{c.nombre}</div>
-                    <div style={estilos.itemTipo}>{c.tipo}</div>
+                    <div style={estilos.itemTipo}>{etiquetaTipo(c.tipo)}</div>
                   </div>
                   <button
                     style={estilos.botonSecundario}
@@ -250,7 +328,8 @@ const estilos = {
     padding: '14px 16px', border: '1px solid var(--border)', borderRadius: 10, flexWrap: 'wrap',
   },
   itemNombre: { fontWeight: 600 },
-  itemTipo: { fontSize: '0.8rem', opacity: 0.6, textTransform: 'capitalize' },
+  itemTipo: { fontSize: '0.8rem', opacity: 0.6 },
+  itemDetalle: { fontSize: '0.75rem', opacity: 0.6, marginTop: 2 },
   derecha: { display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' },
   itemMonto: { fontWeight: 600 },
   botonIcono: {
